@@ -1,0 +1,68 @@
+// فایل: prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ۱. مدل اصلی محصولات (نوع موبایل)
+model Product {
+  id        String   @id @default(cuid())
+  brand     String // مثلا: Apple
+  modelName String // مثلا: iPhone 15 Pro
+  color     String?
+  storage   String? // مثلا: 256GB
+  buyPrice  Float // قیمت خرید برای محاسبه سود
+  sellPrice Float // قیمت فروش استاندارد
+  imeis     Imei[] // ارتباط با لیست گوشی‌های موجود از این مدل
+  createdAt DateTime @default(now())
+}
+
+// ۲. مدل IMEI (هر دانه گوشی مشخص)
+model Imei {
+  number    String  @id // شماره IMEI که روی کارتن گوشی است
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+
+  isSold Boolean @default(false)
+
+  // اطلاعات فروش (وقتی فروخته شد پر می‌شود)
+  saleId String?
+  sale   Sale?   @relation(fields: [saleId], references: [id])
+
+  createdAt DateTime @default(now())
+}
+
+// ۳. مدل مشتریان (برای سیستم مشتری دایمی و قرضه)
+model Customer {
+  id        String   @id @default(cuid())
+  name      String // نام مشتری
+  phone     String   @unique // شماره تماس (یکتا)
+  address   String?
+  isLoyal   Boolean  @default(true) // وضعیت مشتری دایمی
+  totalDebt Float    @default(0) // مجموع قرضه‌های فعلی
+  sales     Sale[] // تاریخچه خریدهای این مشتری
+  createdAt DateTime @default(now())
+}
+
+// ۴. مدل فروش (بل یا فاکتور)
+model Sale {
+  id         String   @id @default(cuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id])
+
+  items Imei[] // گوشی‌هایی که در این بل فروخته شده‌اند
+
+  totalAmount Float // قیمت کل محصولات
+  discount    Float @default(0) // مقدار تخفیف داده شده
+  finalAmount Float // قیمتی که باید پرداخت شود (بعد از تخفیف)
+
+  paidAmount Float // مقداری که نقد پرداخت کرده
+  debtAmount Float @default(0) // مقداری که به صورت قرضه مانده
+
+  createdAt DateTime @default(now())
+}
